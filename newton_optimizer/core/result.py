@@ -29,10 +29,12 @@ class OptimizationResult:
         Number of Hessian evaluations
     history : dict, optional
         Optimization history (if enabled)
+    warm_start_info : dict, optional
+        Information for warm starting future optimizations
     """
 
     def __init__(self, x, fun, grad=None, success=False, message="",
-                 nit=0, nfev=0, njev=0, nhev=0, history=None):
+                 nit=0, nfev=0, njev=0, nhev=0, history=None, warm_start_info=None):
         """
         Initialize optimization result
 
@@ -58,6 +60,8 @@ class OptimizationResult:
             Number of Hessian evaluations
         history : dict, optional
             Optimization history
+        warm_start_info : dict, optional
+            Warm start information for next optimization
         """
         self.x = np.asarray(x)
         self.fun = fun
@@ -69,6 +73,7 @@ class OptimizationResult:
         self.njev = njev
         self.nhev = nhev
         self.history = history if history is not None else {}
+        self.warm_start_info = warm_start_info if warm_start_info is not None else {}
 
     def __repr__(self):
         """String representation of result"""

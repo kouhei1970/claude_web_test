@@ -12,14 +12,23 @@ This library provides various Newton-based optimization algorithms including:
 - Standard Newton method
 - BFGS (Broyden-Fletcher-Goldfarb-Shanno)
 - L-BFGS (Limited-memory BFGS)
+- **NEW Phase 2**: Box constraints (bounds)
+- **NEW Phase 2**: Equality and inequality constraints
 
 ## 特徴 (Features)
 
+### Phase 1 (完了)
 - **汎用性**: 様々な最適化問題に対応
 - **柔軟性**: ユーザー定義の目的関数・制約条件
 - **シンプル**: 直感的なAPI
 - **効率的**: 数値微分、解析的微分の両方をサポート
 - **拡張可能**: モジュラー設計で容易に拡張可能
+
+### Phase 2 (完了) - NEW!
+- **✅ ボックス制約**: 変数の上下限制約
+- **✅ 制約最適化**: 等式・不等式制約のサポート
+- **✅ ペナルティ法**: 制約付き問題の解法
+- **✅ 射影勾配法**: ボックス制約付きBFGS
 
 ## インストール (Installation)
 
@@ -61,6 +70,36 @@ def grad(x):
     return np.array([2*x[0], 2*x[1]])
 
 result = minimize(func, x0=[5, 5], jac=grad, method='newton')
+```
+
+### Phase 2: 制約付き最適化
+
+```python
+# ボックス制約 (変数の上下限)
+bounds = [(0, 10), (-5, 5)]  # x ∈ [0,10], y ∈ [-5,5]
+result = minimize(func, x0, bounds=bounds, method='bfgs')
+
+# 等式制約: h(x) = 0
+def constraint_eq(x):
+    return x[0] + x[1] - 1  # x + y = 1
+
+constraints = {'type': 'eq', 'fun': constraint_eq}
+result = minimize(func, x0, constraints=constraints)
+
+# 不等式制約: g(x) >= 0
+def constraint_ineq(x):
+    return x[0]**2 + x[1]**2 - 1  # x^2 + y^2 >= 1
+
+constraints = {'type': 'ineq', 'fun': constraint_ineq}
+result = minimize(func, x0, constraints=constraints)
+
+# 複数の制約
+constraints = [
+    {'type': 'eq', 'fun': lambda x: x[0] + x[1] - 1},
+    {'type': 'ineq', 'fun': lambda x: x[0] - 0.5}
+]
+bounds = [(0, None), (0, None)]
+result = minimize(func, x0, bounds=bounds, constraints=constraints)
 ```
 
 ## サポートされている手法 (Methods)
@@ -196,18 +235,33 @@ estimated_params = result.x
 
 詳細なサンプルコードは `examples/` ディレクトリにあります:
 
+### Phase 1: 基本機能
 - `example_basic.py`: 基本的な使用例
+  - シンプルな二次関数
+  - Rosenbrock関数
+  - 解析的勾配・ヘッセ行列の使用
+  - コールバック機能
+
 - `example_robotics.py`: ロボティクス・制御応用例
   - 2D逆運動学
   - 軌道最適化
   - システム同定
   - 把持力最適化
 
+### Phase 2: 制約付き最適化
+- `example_constrained.py`: 制約付き最適化の例
+  - ボックス制約
+  - 資源配分問題
+  - 制約付きRosenbrock関数
+  - ポートフォリオ最適化
+  - ロボットワークスペース制約
+
 実行方法:
 
 ```bash
 python newton_optimizer/examples/example_basic.py
 python newton_optimizer/examples/example_robotics.py
+python newton_optimizer/examples/example_constrained.py  # Phase 2
 ```
 
 ## テスト (Testing)
@@ -215,12 +269,16 @@ python newton_optimizer/examples/example_robotics.py
 テストスイートを実行:
 
 ```bash
+# Phase 1: 基本アルゴリズムのテスト
 python newton_optimizer/tests/test_optimizer.py
+
+# Phase 2: 制約最適化のテスト
+python newton_optimizer/tests/test_constraints.py
 ```
 
 ## API リファレンス
 
-### `minimize(func, x0, method='bfgs', jac=None, hess=None, options=None)`
+### `minimize(func, x0, method='bfgs', jac=None, hess=None, bounds=None, constraints=None, options=None)`
 
 目的関数を最小化します。
 
@@ -230,6 +288,10 @@ python newton_optimizer/tests/test_optimizer.py
 - `method` (str): 最適化手法 ('newton', 'bfgs', 'lbfgs')
 - `jac` (callable, optional): 勾配関数
 - `hess` (callable, optional): ヘッセ行列関数 (Newton法のみ)
+- **`bounds`** (sequence, optional): **Phase 2** - ボックス制約 [(lb1, ub1), (lb2, ub2), ...]
+- **`constraints`** (dict/list, optional): **Phase 2** - 制約条件
+  - `{'type': 'eq', 'fun': callable}` - 等式制約
+  - `{'type': 'ineq', 'fun': callable}` - 不等式制約
 - `options` (dict, optional): オプション設定
 
 **戻り値:**
@@ -257,31 +319,50 @@ newton_optimizer/
 ├── core/                    # コアアルゴリズム
 │   ├── newton.py           # 標準ニュートン法
 │   ├── bfgs.py             # BFGS/L-BFGS
+│   ├── bounded_bfgs.py     # Phase 2: ボックス制約付きBFGS
 │   ├── line_search.py      # 線探索
 │   ├── optimizer.py        # メインインターフェース
 │   └── result.py           # 結果クラス
+├── constraints/             # Phase 2: 制約処理
+│   ├── bounds.py           # ボックス制約
+│   └── penalty.py          # ペナルティ法
 ├── utils/                   # ユーティリティ
 │   ├── derivatives.py      # 数値微分
 │   ├── convergence.py      # 収束判定
 │   └── regularization.py   # 正則化
 ├── examples/               # 使用例
 │   ├── example_basic.py
-│   └── example_robotics.py
+│   ├── example_robotics.py
+│   └── example_constrained.py  # Phase 2: 制約付き最適化
 └── tests/                  # テスト
-    └── test_optimizer.py
+    ├── test_optimizer.py
+    └── test_constraints.py     # Phase 2: 制約テスト
 ```
 
-## 今後の拡張 (Future Extensions)
+## 開発ロードマップ
 
-Phase 2以降で以下の機能を追加予定:
+### ✅ Phase 1: 基本機能 (完了)
+- [x] 標準ニュートン法
+- [x] BFGS/L-BFGS
+- [x] 数値微分サポート
+- [x] 基本的な収束判定
+- [x] ロボティクス応用例
 
-- [ ] ボックス制約対応
-- [ ] 等式・不等式制約 (SQP法)
+### ✅ Phase 2: 制約最適化 (完了)
+- [x] ボックス制約（bounds）
+- [x] 等式・不等式制約
+- [x] ペナルティ法
+- [x] 射影勾配法（ボックス制約付きBFGS）
+- [x] 制約付き最適化の例
+
+### Phase 3: 高度な機能 (計画中)
 - [ ] トラストリージョン法
-- [ ] ガウス-ニュートン法
+- [ ] ガウス-ニュートン法（非線形最小二乗）
+- [ ] Augmented Lagrangian法（より安定な制約処理）
+- [ ] SQP法（Sequential Quadratic Programming）
 - [ ] 疎行列対応
 - [ ] 並列計算サポート
-- [ ] 自動微分連携
+- [ ] 自動微分連携（JAX, PyTorch）
 
 ## ライセンス (License)
 

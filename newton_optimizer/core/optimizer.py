@@ -3,7 +3,9 @@
 import numpy as np
 from .newton import newton_method
 from .bfgs import bfgs_method, lbfgs_method
+from .bounded_bfgs import bounded_bfgs
 from .result import OptimizationResult
+from ..constraints.penalty import penalty_method
 
 
 class NewtonOptimizer:
@@ -114,14 +116,49 @@ class NewtonOptimizer:
         if options is None:
             options = {}
 
-        # Check for unsupported features
-        if bounds is not None:
-            raise NotImplementedError("Bounds constraints not yet implemented")
-
+        # Handle general constraints using penalty method
         if constraints is not None:
-            raise NotImplementedError("General constraints not yet implemented")
+            options_penalty = options.copy()
+            options_penalty['method'] = self.method
+            return penalty_method(
+                fun, x0, jac=jac, constraints=constraints,
+                bounds=bounds, options=options_penalty
+            )
 
-        # Select and run method
+        # Handle bounds constraints
+        if bounds is not None:
+            # Use bounded BFGS for box constraints
+            if self.method in ['bfgs', 'lbfgs', 'l-bfgs']:
+                return bounded_bfgs(fun, x0, jac=jac, bounds=bounds, options=options)
+            else:
+                # For Newton method, use penalty method with bounds
+                # (convert bounds to inequality constraints)
+                from ..constraints.bounds import parse_bounds
+                bounds_parsed = parse_bounds(bounds, len(x0))
+                constraints_from_bounds = []
+
+                for i, (lb, ub) in enumerate(bounds_parsed):
+                    if lb is not None:
+                        # x[i] >= lb  =>  x[i] - lb >= 0
+                        constraints_from_bounds.append({
+                            'type': 'ineq',
+                            'fun': lambda x, idx=i, bound=lb: x[idx] - bound
+                        })
+                    if ub is not None:
+                        # x[i] <= ub  =>  ub - x[i] >= 0
+                        constraints_from_bounds.append({
+                            'type': 'ineq',
+                            'fun': lambda x, idx=i, bound=ub: bound - x[idx]
+                        })
+
+                options_penalty = options.copy()
+                options_penalty['method'] = self.method
+                return penalty_method(
+                    fun, x0, jac=jac, constraints=constraints_from_bounds,
+                    options=options_penalty
+                )
+
+        # Unconstrained optimization
         method_func = self.METHODS[self.method]
 
         if self.method == 'newton':
